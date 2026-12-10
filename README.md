@@ -85,3 +85,7 @@ Choose **Save PNG**, then **Copy image**. With Xcode Command Line Tools installe
 ```sh
 swift tests/check-clipboard.swift ~/Downloads/Selection-B2-E105.png
 ```
+
+## License
+
+[MIT](LICENSE)

@@ -1,6 +1,7 @@
 {
   "name": "onlyoffice-copy-as-picture",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.js",
