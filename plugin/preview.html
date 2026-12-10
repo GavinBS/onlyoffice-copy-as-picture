@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Copy as Picture</title>
+  <link rel="stylesheet" href="preview.css">
+  <script src="../v1/plugins.js"></script>
+</head>
+<body>
+  <header>
+    <strong id="address">Preview</strong>
+    <span id="size"></span>
+    <button type="button" id="zoom" hidden>Actual pixels</button>
+  </header>
+  <main id="stage">
+    <img id="image" hidden alt="Preview of the selected cells">
+    <p id="message" role="status">Rendering the selected cells…</p>
+  </main>
+  <footer>
+    <span id="status" role="status"></span>
+    <a id="save" hidden>Save PNG</a>
+    <button type="button" id="copy" hidden>Copy image</button>
+  </footer>
+  <script src="preview.js"></script>
+</body>
+</html>

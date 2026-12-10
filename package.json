@@ -1,0 +1,10 @@
+{
+  "name": "onlyoffice-copy-as-picture",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "python3 scripts/package.py",
+    "verify": "npm test && python3 scripts/package.py --check"
+  }
+}

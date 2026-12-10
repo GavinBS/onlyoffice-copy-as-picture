@@ -1,0 +1,19 @@
+{
+  "name": "Copy as Picture",
+  "guid": "asc.{2F891DD6-FAB8-4041-85B1-FA4D5852F784}",
+  "version": "1.0.0",
+  "variations": [{
+    "description": "Copy a cell range as a PNG image",
+    "url": "index.html",
+    "icons": ["icon.svg", "icon.svg"],
+    "type": "system",
+    "isSystem": true,
+    "isVisual": false,
+    "isViewer": false,
+    "EditorsSupport": ["cell"],
+    "events": ["onContextMenuClick", "onToolbarMenuClick"],
+    "initDataType": "none",
+    "initData": "",
+    "buttons": []
+  }]
+}
