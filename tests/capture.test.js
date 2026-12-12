@@ -20,7 +20,11 @@ function fixture() {
         getWorksheet: () => sheet,
         printForOleObject(ws, range) { calls.push(range.args); return {canvas}; }
     };
-    const editor = {wb, asc_getCellInfo: () => ({asc_getSelectionType: () => 1})};
+    const editor = {
+        wb, asc_getCellInfo: () => ({asc_getSelectionType: () => 1}),
+        isCopyOutEnabled: () => true,
+        DocInfo: {asc_getPermissions: () => ({copy: true})}
+    };
     const env = {
         Api: {GetSelection: () => selection},
         Asc: {editor, c_oAscSelectionType: {RangeCells: 1}, Range: class {
@@ -64,6 +68,70 @@ test("rejects ambiguous, prohibited, invisible and oversized selections before d
         const f = fixture();
         modify(f);
         assert.equal(f.run().error, reason);
+        assert.equal(f.calls.length, 0);
+    }
+});
+
+test("a readable document with no copy override uses the SDK default", () => {
+    for (const permissions of [null, undefined, {}, {edit: true}]) {
+        const f = fixture();
+        f.editor.DocInfo.asc_getPermissions = () => permissions;
+        assert.equal(f.run().address, "C4:D104");
+    }
+});
+
+test("renamed permission fields are checked before accessing the selection", () => {
+    const f = fixture();
+    const editor = f.editor;
+    delete editor.isCopyOutEnabled;
+    delete editor.DocInfo;
+    editor.pluginMethod_SetProperties = function (props) {
+        for (const key in props) {
+            switch (key) {
+                case "copyoutenabled": this.flag = props[key]; break;
+            }
+        }
+    };
+    editor.asc_setDocInfo = function (doc) {
+        doc && (this.doc = doc);
+        this.doc && this.update();
+    };
+    editor.flag = true;
+    editor.doc = {asc_getPermissions: () => ({copy: true})};
+    assert.equal(f.run().address, "C4:D104");
+
+    f.env.Api.GetSelection = () => assert.fail("unexpected selection access");
+    editor.flag = false;
+    assert.equal(f.run().error, "denied");
+    editor.flag = true;
+    editor.doc.asc_getPermissions = () => ({copy: false});
+    assert.equal(f.run().error, "denied");
+    assert.equal(f.calls.length, 1);
+});
+
+test("unrecognized or unreadable permission checks stop capture before selection access", () => {
+    for (const change of [
+        editor => { delete editor.isCopyOutEnabled; },
+        editor => { delete editor.DocInfo; },
+        editor => {
+            delete editor.isCopyOutEnabled;
+            editor.flag = false;
+            editor.pluginMethod_SetProperties = function (props) { this.flag = props.copyoutenabled; };
+        },
+        editor => {
+            delete editor.DocInfo;
+            editor.doc = {asc_getPermissions: () => ({copy: false})};
+            editor.asc_setDocInfo = function (doc) { if (doc) this.doc = doc; };
+        },
+        editor => { editor.DocInfo = {}; },
+        editor => { editor.isCopyOutEnabled = () => undefined; },
+        editor => { editor.DocInfo.asc_getPermissions = () => ({copy: "false"}); },
+        editor => { editor.DocInfo.asc_getPermissions = () => { throw Error("unreadable"); }; }
+    ]) {
+        const f = fixture();
+        change(f.editor);
+        f.env.Api.GetSelection = () => assert.fail("unexpected selection access");
+        assert.equal(f.run().error, "unsupported", String(change));
         assert.equal(f.calls.length, 0);
     }
 });

@@ -38,11 +38,11 @@ Restart the editor. To uninstall, quit the editor and move the folder named `{2F
 1. Select a rectangle of cells. To try the sample workbook, enter `B2:E105` in the name box beside the formula bar and press Enter.
 2. Right-click the selection and choose **Copy as Picture**, or choose **Plugins → Copy as Picture**. The preview opens and attempts to copy the image. When **Image copied.** appears, paste into the destination application.
 3. Choose **Actual pixels** to scroll through details and **Fit to window** to see the full range again. These controls change only the preview.
-4. Use **Copy image** to copy again or retry with the editor in the foreground. After a 30-second timeout, keep the preview open and click **Copy image** when the image arrives. **Save PNG** downloads the same image at its original dimensions.
+4. Use **Copy image** to copy again or retry with the editor in the foreground. If rendering and decoding take 30 seconds or longer, the plugin skips automatic copying. Keep the preview open and click **Copy image** when the image appears. **Save PNG** downloads the same image at its original dimensions.
 
 ## How It Works
 
-When either command runs, the plugin checks copy permissions, validates the selection and measures it in physical pixels. The internal sdkjs `printForOleObject` method draws the range on an offscreen canvas. The plugin fills the background white and encodes the canvas as PNG. The preview checks the decoded dimensions and uses the same bytes for copy and download.
+Both commands check the editor and document copy permissions before reading the selection. If the plugin cannot identify either permission check, it stops before rendering. The plugin then validates the range and measures it in physical pixels. The internal sdkjs `printForOleObject` method draws the range on an offscreen canvas. The plugin fills the background white and encodes the canvas as PNG. The preview checks the decoded dimensions and uses the same bytes for copy and download.
 
 The public spreadsheet API has no direct range-to-PNG export. For SDK builds with renamed methods, the plugin matches the native renderer's function structure. If it cannot identify a unique match, it reports an incompatible renderer. [API research and measurements](docs/research.md)
 
@@ -66,7 +66,7 @@ npm run build   # Rebuild dist/onlyoffice-copy-as-picture.plugin
 npm run verify  # Run tests and compare the packaged files with their sources
 ```
 
-To build with Python alone, run `python3 scripts/package.py`. The archive contains eight runtime files with fixed timestamps and `config.json` at the root.
+To build with Python alone, run `python3 scripts/package.py`. The archive contains eight runtime files and the MIT `LICENSE` at the root. Git checks out these files with LF line endings, and the build uses fixed timestamps.
 
 In a Git checkout, run `python3 scripts/check_english.py` to scan tracked text and the contents of the plugin and sample workbook for characters in U+4E00–U+9FFF.
 
@@ -74,7 +74,7 @@ In a Git checkout, run `python3 scripts/check_english.py` to scan tracked text a
 | --- | --- |
 | [plugin/](plugin/) | `main.js` registers commands and manages the preview window. `capture.js` validates and renders the selection. `preview.js` handles display, copy and download. |
 | [scripts/package.py](scripts/package.py) | Builds the archive and verifies its integrity, file list and contents. |
-| [tests/](tests/) | Tests, sample workbook and macOS clipboard helper. Two optional checks inspect the bundled and updated SDK source if installed. |
+| [tests/](tests/) | Tests, sample workbook and macOS clipboard helper. Two optional checks verify permission and renderer detection against the bundled and updated SDK source if installed. |
 
 ### Check a capture on macOS
 

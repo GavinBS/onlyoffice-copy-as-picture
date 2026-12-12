@@ -8,14 +8,20 @@
         hidden: "The selected rows or columns are hidden.",
         denied: "Copying is disabled for this document.",
         selection: "Select one rectangular block of cells, excluding whole rows and columns.",
-        unsupported: "This editor does not expose a compatible spreadsheet renderer.",
+        unsupported: "This editor cannot verify copy permissions or render the selected cells.",
         render: "Unable to render the full range. Try a smaller selection."
     };
-    let blob, timer;
+    const autoCopyTimeout = 30000;
+    let blob, timer, autoCopyDeadline;
     let timedOut = false;
 
     async function writeImage(auto) {
         if (!blob || copy.disabled) return;
+        // Decoding can finish after the deadline but before the timer gets to run.
+        if (auto && (timedOut || performance.now() >= autoCopyDeadline)) {
+            status.textContent = "Click Copy image to copy the preview to the clipboard.";
+            return;
+        }
         copy.disabled = true;
         status.textContent = "Copying…";
         try {
@@ -31,13 +37,12 @@
     }
 
     async function display(result) {
-        clearTimeout(timer);
-        if (result.error) {
-            message.textContent = errors[result.error] || errors.render;
-            return;
-        }
         let url;
         try {
+            if (result.error) {
+                message.textContent = errors[result.error] || errors.render;
+                return;
+            }
             const bytes = atob(result.png.split(",")[1]);
             const array = new Uint8Array(bytes.length);
             for (let i = 0; i < array.length; i++) array[i] = bytes.charCodeAt(i);
@@ -51,6 +56,8 @@
             blob = null;
             message.textContent = errors.render;
             return;
+        } finally {
+            clearTimeout(timer);
         }
         $("address").textContent = result.address;
         $("size").textContent = result.width + " × " + result.height + " px";
@@ -59,8 +66,7 @@
         message.hidden = true;
         image.hidden = zoom.hidden = copy.hidden = save.hidden = false;
         copy.focus();
-        if (timedOut) status.textContent = "Click Copy image to copy the preview to the clipboard.";
-        else writeImage(true);
+        writeImage(true);
     }
 
     plugin.init = function () {
@@ -70,10 +76,11 @@
         };
         copy.onclick = () => writeImage(false);
         plugin.attachEvent("picture", display);
+        autoCopyDeadline = performance.now() + autoCopyTimeout;
         timer = setTimeout(() => {
             timedOut = true;
             message.textContent = "Rendering is taking longer than expected. Keep this window open to see the preview.";
-        }, 30000);
+        }, autoCopyTimeout);
         plugin.sendToPlugin("ready", {});
     };
     window.addEventListener("pagehide", () => {

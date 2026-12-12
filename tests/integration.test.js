@@ -109,7 +109,7 @@ function preview(write, overrides = {}) {
     const ClipboardItem = class { constructor(data) {this.data = data;} };
     const window = {Asc: {plugin}, ClipboardItem, addEventListener(name, cb) { this[name] = cb; }};
     run("preview.js", {window, document: {getElementById},
-        navigator: {clipboard: {write}}, ClipboardItem, Blob, atob, URL,
+        navigator: {clipboard: {write}}, ClipboardItem, Blob, atob, URL, performance,
         setTimeout: () => 1, clearTimeout() {}, ...overrides});
     plugin.init();
     return {plugin, elements, window};
@@ -172,6 +172,47 @@ test("a preview that arrives after the timeout waits for manual copy", async () 
     assert.equal(writes.length, 1);
     assert.equal(writes[0]["image/png"].type, "image/png");
     assert.equal(elements.status.textContent, "Image copied.");
+});
+
+test("the timeout remains active until image decoding finishes", async () => {
+    let now = 1000, timeout, finishDecode, writes = 0;
+    const {plugin, elements, window} = preview(async () => writes++, {
+        performance: {now: () => now},
+        setTimeout(callback) { timeout = callback; return 1; },
+        clearTimeout() { timeout = null; }
+    });
+    elements.image.decode = () => new Promise(resolve => { finishDecode = resolve; });
+    now += 29950;
+    const pending = plugin.picture(sample);
+    now += 50;
+    timeout?.();
+    assert.match(elements.message.textContent, /taking longer than expected/);
+    now += 100;
+    finishDecode();
+    await pending;
+    assert.equal(timeout, null);
+    assert.equal(writes, 0);
+    assert.match(elements.status.textContent, /Click Copy image/);
+    await elements.copy.onclick();
+    assert.equal(writes, 1);
+    window.pagehide();
+});
+
+test("the automatic copy deadline holds even when the timer callback is delayed", async () => {
+    for (const elapsed of [29999, 30000, 30100]) {
+        let now = 1000, writes = 0;
+        const {plugin, elements, window} = preview(async () => writes++, {
+            performance: {now: () => now}
+        });
+        elements.image.decode = async () => { now += elapsed; };
+        await plugin.picture(sample);
+        assert.equal(writes, elapsed < 30000 ? 1 : 0);
+        if (elapsed >= 30000) {
+            await elements.copy.onclick();
+            assert.equal(writes, 1);
+        }
+        window.pagehide();
+    }
 });
 
 test("permission refusal leaves export available and manual retry can succeed", async () => {

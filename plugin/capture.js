@@ -39,24 +39,44 @@ function captureSelection() {
         return {book: book, sheet: sheet, measure: sheet[matches[0].measure], print: matches[0].print};
     }
 
-    function copyDenied(editor) {
-        if (typeof editor.isCopyOutEnabled === "function" && !editor.isCopyOutEnabled()) return true;
+    // Both the editor and the document must allow copying. Renamed fields
+    // come from the SDK's setters. An unknown layout must stop the capture.
+    function copyPermissionError(editor) {
+        var enabled = typeof editor.isCopyOutEnabled === "function" ? editor.isCopyOutEnabled() : undefined;
         var key = String(editor.pluginMethod_SetProperties)
-            .match(/case\s*["']copyoutenabled["']\s*:\s*this\.([\w$]+)\s*=/);
-        if (key && editor[key[1]] === false) return true;
+            .match(/case\s*["']copyoutenabled["']\s*:\s*this\.([\w$]+)\s*=(?!=)/);
+        var flag = key && editor[key[1]];
+        if (enabled === false || flag === false) return "denied";
+        if (enabled === undefined) enabled = flag;
+
         var info = editor.DocInfo;
         if (!info && editor.asc_setDocInfo) {
             var field = String(editor.asc_setDocInfo).match(/this\.([\w$]+)\s*=\s*[\w$]+\s*;?\s*\)?\s*;?\s*this\.\1\s*&&/);
             if (field) info = editor[field[1]];
         }
-        var permissions = info && info.asc_getPermissions && info.asc_getPermissions();
-        return permissions && permissions.copy === false;
+        if (!info || typeof info.asc_getPermissions !== "function") return "unsupported";
+        var permissions = info.asc_getPermissions();
+        // Desktop initializes Permissions to null and can pass an omitted document
+        // setting through as undefined. The SDK defaults to copy enabled in both cases.
+        if (permissions != null) {
+            if (typeof permissions !== "object" || Array.isArray(permissions)) return "unsupported";
+            var copy = permissions.copy;
+            if (copy === false) return "denied";
+            if (copy !== undefined && copy !== true) return "unsupported";
+        }
+        return enabled === true ? null : "unsupported";
     }
 
     try {
         var editor = typeof Asc !== "undefined" && Asc.editor;
         if (!editor || typeof Asc.Range !== "function") return fail("unsupported");
-        if (copyDenied(editor)) return fail("denied");
+        var permissionError = copyPermissionError(editor);
+        if (permissionError) return fail(permissionError);
+    } catch (err) {
+        return fail("unsupported");
+    }
+
+    try {
         var selection = Api.GetSelection();
         if (!selection || selection.GetAreas().GetCount() !== 1) return fail("selection");
         var info = editor.asc_getCellInfo();
